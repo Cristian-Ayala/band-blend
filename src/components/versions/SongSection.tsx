@@ -1,7 +1,10 @@
 import CleaningServicesIcon from "@mui/icons-material/CleaningServices";
 import DeleteIcon from "@mui/icons-material/Delete";
 import React from "react";
-import { SongSection as SongSectionType } from "../../types/song";
+import {
+  SongSection as SongSectionType,
+  getSongSectionColor,
+} from "../../types/song";
 import SectionTypeSelect from "./SectionTypeSelect";
 
 interface SongSectionProps {
@@ -28,30 +31,9 @@ const SongSection: React.FC<SongSectionProps> = ({
   onUpdate,
   onDelete,
 }) => {
-  const bgColorClass = React.useMemo(() => {
-    if (section.color) {
-      return section.color;
-    }
-
-    switch (section.type) {
-      case "estrofa":
-        return "bg-gray-800";
-      case "coro":
-        return "bg-yellow-900";
-      case "puente":
-        return "bg-blue-900";
-      case "instrumental":
-        return "bg-gray-700";
-      case "otro":
-        return "bg-purple-900";
-      default:
-        return "bg-gray-800";
-    }
-  }, [section.type, section.color]);
-
   return (
     <div
-      className={`mb-4 p-3 rounded-lg border border-gray-700 transition-colors duration-200 ${bgColorClass}`}
+      className={`mb-4 p-3 rounded-lg border border-gray-700 transition-colors duration-200 ${getSongSectionColor(section)}`}
     >
       <div className="flex flex-col sm:flex-row gap-2 mb-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -60,9 +42,7 @@ const SongSection: React.FC<SongSectionProps> = ({
           </span>
           <SectionTypeSelect
             value={section.type}
-            onChange={(type) =>
-              onUpdate({ ...section, type: type as SongSectionType["type"] })
-            }
+            onChange={(type) => onUpdate({ ...section, type })}
           />
 
           <input

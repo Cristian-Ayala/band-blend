@@ -131,27 +131,6 @@ const SongEditor: React.FC<SongEditorProps> = ({
     }
   }, [selectedVer]);
 
-  // Utilidad para transformar secciones importadas
-  const normalizeSectionType = (type: string): SongSectionType["type"] => {
-    const normalized = type.trim().toLowerCase();
-    switch (normalized) {
-      case "estrofa":
-      case "verse":
-        return "estrofa";
-      case "coro":
-      case "estribillo":
-      case "chorus":
-        return "coro";
-      case "puente":
-      case "bridge":
-        return "puente";
-      case "instrumental":
-        return "instrumental";
-      default:
-        return "otro";
-    }
-  };
-
   return (
     <>
       <Dialog open={open} onClose={onClose} fullScreen>
@@ -335,7 +314,7 @@ const SongEditor: React.FC<SongEditorProps> = ({
               )
               .map((section) => ({
                 id: section.id,
-                type: normalizeSectionType(section.type),
+                type: section.type,
                 content: section.content,
                 number: section.number || 1,
               })),

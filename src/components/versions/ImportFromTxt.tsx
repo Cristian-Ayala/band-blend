@@ -5,174 +5,119 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import TextField from "@mui/material/TextField";
 import React from "react";
+import { SongSection, songSectionTypes } from "../../types/song";
 
-function transformarLetraConAcordes(textoOriginal: string): string {
-  const regexAcordes =
-    /[A-G][#b]?(?:maj|min|m|sus|add|dim|aug)?[0-9]*(?:\/[A-G][#b]?)?/g;
-  const lineas = textoOriginal.split("\n");
-  const textoTransformado = [];
+type ImportedSection = Omit<SongSection, "number"> & { number: number | null };
 
-  function esEncabezado(linea: string): boolean {
-    return /^(Coro|Verso|Estrofa|Puente)(\s*\d*):?$/i.test(linea.trim());
+const chordPattern = String.raw`[A-G][#b]?(?:maj|min|m|sus|add|dim|aug|[+°ø-])?\d*(?:[#b]\d+|\([#b]?\d+\))*(?:\/(?:[A-G][#b]?|\d+))?`;
+const chordTokenPattern = new RegExp(`^${chordPattern}$`);
+const chordLinePattern = new RegExp(`^${chordPattern}(?:\\s+${chordPattern})*$`);
+const inlineChordPattern = new RegExp(`\\[${chordPattern}\\]`);
+const inlineChordLinePattern = new RegExp(`^(?:\\[${chordPattern}\\]\\s*)+$`);
+const sectionAliases = new Map<string, SongSection["type"]>([
+  ["verso", "estrofa"],
+  ["estribillo", "coro"],
+  ["interludio", "instrumental"],
+]);
+
+function readHeading(line: string) {
+  const bracketed = line.match(/^\[([^[\]]+)\]\s*:?\s*(.*)$/);
+  const title = bracketed ? bracketed[1].trim() : line;
+  const chords = bracketed?.[2] ?? "";
+
+  if (
+    bracketed &&
+    (chordTokenPattern.test(title) ||
+      (chords && !inlineChordLinePattern.test(chords)))
+  ) {
+    return null;
   }
 
-  interface AcordeInfo extends RegExpMatchArray {
-    index: number;
-    input: string;
-  }
+  const match = title.match(/^(.+?)\s*(\d+)?(?:\s+final)?:?$/i);
+  if (!match) return null;
 
-  function transformarLinea(acordes: AcordeInfo[], letra: string): string {
-    const acordesOrdenados = [...acordes].sort((a, b) => b.index - a.index);
-    let resultado = letra;
-    for (const acordeInfo of acordesOrdenados) {
-      let pos = acordeInfo.index;
-      const acorde = acordeInfo[0];
-      if (pos > resultado.length) {
-        pos = resultado.length;
-      }
-      resultado =
-        resultado.substring(0, pos) + `[${acorde}]` + resultado.substring(pos);
-    }
-    return resultado;
-  }
+  const name = match[1].trim().toLowerCase();
+  const type =
+    sectionAliases.get(name) ??
+    songSectionTypes.find(({ code }) => code === name)?.code;
+  if (!type && !bracketed) return null;
 
-  for (let i = 0; i < lineas.length; i++) {
-    const lineaActual = lineas[i];
-    const trimLinea = lineaActual.trim();
-
-    if (trimLinea === "") {
-      textoTransformado.push("");
-      continue;
-    }
-
-    if (esEncabezado(lineaActual)) {
-      textoTransformado.push(trimLinea);
-      continue;
-    }
-
-    const acordes = [...lineaActual.matchAll(regexAcordes)];
-    if (acordes.length > 0) {
-      if (i + 1 < lineas.length) {
-        const siguienteLinea = lineas[i + 1];
-        const trimSiguiente = siguienteLinea.trim();
-        if (trimSiguiente !== "" && !esEncabezado(siguienteLinea)) {
-          const lineaTransformada = transformarLinea(acordes, siguienteLinea);
-          textoTransformado.push(lineaTransformada);
-          i++;
-          continue;
-        }
-      }
-      textoTransformado.push(trimLinea);
-    } else {
-      textoTransformado.push(trimLinea);
-    }
-  }
-
-  return textoTransformado.join("\n");
+  return {
+    type: type ?? "otro",
+    number: match[2] ? Number(match[2]) : null,
+    chords,
+  } as const;
 }
 
-function dividirEnSecciones(textoTransformado: string): Array<{
-  id: string;
-  type: string;
-  number: number | null;
-  content: string;
-}> {
-  const lineas = textoTransformado.split("\n");
-  const secciones = [];
-  let seccionActual = null;
-  let lineasSeccion = [];
-  let contadorId = 1;
-
-  interface EncabezadoInfo {
-    tipo: string;
-    numero: number | null;
+function combineChordsAndLyrics(chordLine: string, lyrics: string): string {
+  let offset = 0;
+  let content = "";
+  for (const match of chordLine.matchAll(/\S+/g)) {
+    const position = match.index ?? 0;
+    content += lyrics.slice(offset, position) + `[${match[0]}]`;
+    offset = position;
   }
+  return content + lyrics.slice(offset);
+}
 
-  function esEncabezado(linea: string): EncabezadoInfo | null {
-    const match = linea
-      .trim()
-      .match(/^(Coro|Verso|Estrofa|Puente|Instrumental|Otro)\s*(\d*):?$/i);
-    return match
-      ? { tipo: match[1], numero: match[2] ? parseInt(match[2]) : null }
-      : null;
-  }
+function parseSections(text: string): ImportedSection[] {
+  const lines = text
+    .split(/\r\n?|\n/)
+    .map((line) => line.replace(/\\[ \t]*$/, ""));
+  const sections: ImportedSection[] = [];
+  let heading: ReturnType<typeof readHeading> = null;
+  let content: string[] = [];
 
-  interface MapearTipo {
-    (tipo: string): "estrofa" | "coro" | "puente" | "instrumental" | "otro";
-  }
-
-  const mapearTipo: MapearTipo = (tipo) => {
-    const tipoLower = tipo.toLowerCase();
-    if (tipoLower === "verso") return "estrofa";
-    const tipos = ["estrofa", "coro", "puente", "instrumental", "otro"];
-    return tipos.includes(tipoLower) ? (tipoLower as MapearTipoReturn) : "otro";
-  };
-
-  type MapearTipoReturn =
-    | "estrofa"
-    | "coro"
-    | "puente"
-    | "instrumental"
-    | "otro";
-
-  function limpiarLineasVaciasFinal(arr: string[]): string[] {
-    const result: string[] = [...arr];
-    while (result.length > 0 && result[result.length - 1].trim() === "") {
-      result.pop();
+  function appendSection() {
+    while (content[content.length - 1] === "") content.pop();
+    if (heading && content.length) {
+      sections.push({
+        id: String(sections.length + 1),
+        type: heading.type,
+        number: heading.number,
+        content: content.join("\n") + "\n",
+      });
     }
-    return result;
   }
 
-  for (let i = 0; i < lineas.length; i++) {
-    const linea = lineas[i];
-    const infoEncabezado = esEncabezado(linea);
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index].trim();
+    const nextHeading = readHeading(line);
+    if (nextHeading) {
+      appendSection();
+      heading = nextHeading;
+      content = nextHeading.chords ? [nextHeading.chords] : [];
+      continue;
+    }
 
-    if (infoEncabezado) {
-      if (seccionActual) {
-        const lineasLimpias = limpiarLineasVaciasFinal(lineasSeccion);
-        const contenido = lineasLimpias.join("\n");
-        secciones.push({
-          id: String(contadorId++),
-          type: mapearTipo(seccionActual.tipo),
-          number: seccionActual.numero,
-          content: contenido + (contenido ? "\n" : ""),
-        });
-        lineasSeccion = [];
+    if (!heading || (!line && !content.length)) continue;
+
+    if (chordLinePattern.test(line)) {
+      const nextLine = lines[index + 1]?.trim();
+      if (
+        nextLine &&
+        !readHeading(nextLine) &&
+        !chordLinePattern.test(nextLine) &&
+        !inlineChordPattern.test(nextLine)
+      ) {
+        content.push(combineChordsAndLyrics(lines[index], lines[index + 1]));
+        index++;
+      } else {
+        content.push(line.replace(/\S+/g, "[$&]"));
       }
-      seccionActual = {
-        tipo: infoEncabezado.tipo,
-        numero: infoEncabezado.numero,
-      };
     } else {
-      if (seccionActual) lineasSeccion.push(linea);
+      content.push(line);
     }
   }
 
-  if (seccionActual) {
-    const lineasLimpias = limpiarLineasVaciasFinal(lineasSeccion);
-    const contenido = lineasLimpias.join("\n");
-    secciones.push({
-      id: String(contadorId++),
-      type: mapearTipo(seccionActual.tipo),
-      number: seccionActual.numero,
-      content: contenido + (contenido ? "\n" : ""),
-    });
-  }
-
-  return secciones;
+  appendSection();
+  return sections;
 }
 
 interface ImportFromTxtProps {
   open: boolean;
   onClose: () => void;
-  onImportChrodsFromText: (
-    sections: Array<{
-      id: string;
-      type: string;
-      number: number | null;
-      content: string;
-    }>,
-  ) => void;
+  onImportChrodsFromText: (sections: ImportedSection[]) => void;
 }
 
 const ImportFromTxt: React.FC<ImportFromTxtProps> = ({
@@ -181,12 +126,18 @@ const ImportFromTxt: React.FC<ImportFromTxtProps> = ({
   onImportChrodsFromText,
 }) => {
   const [text, setText] = React.useState("");
+  const [importError, setImportError] = React.useState(false);
 
   const handleImport = () => {
-    const transformedText = transformarLetraConAcordes(text);
-    const sectioned = dividirEnSecciones(transformedText);
+    const sections = parseSections(text);
+    if (!sections.length) {
+      setImportError(true);
+      return;
+    }
+
+    setImportError(false);
     setText("");
-    onImportChrodsFromText(sectioned);
+    onImportChrodsFromText(sections);
     onClose();
   };
 
@@ -203,7 +154,16 @@ const ImportFromTxt: React.FC<ImportFromTxtProps> = ({
           multiline
           minRows={6}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          error={importError}
+          helperText={
+            importError
+              ? "Agrega un encabezado como [Coro] seguido de letra o acordes."
+              : "Pega el texto con encabezados como [Coro] y acordes como Te doy gl[C]oria."
+          }
+          onChange={(e) => {
+            setText(e.target.value);
+            setImportError(false);
+          }}
         />
       </DialogContent>
       <DialogActions>

@@ -4,8 +4,8 @@ export default function ChordLine({ line }: { line: string }) {
   let i = 0;
 
   while (i < line.length) {
-    if (line[i] === "[") {
-      const end = line.indexOf("]", i);
+    const end = line[i] === "[" ? line.indexOf("]", i) : -1;
+    if (end !== -1) {
       const chord = line.slice(i + 1, end);
       // Rellena con espacios hasta la posición actual de la letra
       while (chordsLine.length < lyricsLine.length) {
@@ -25,8 +25,10 @@ export default function ChordLine({ line }: { line: string }) {
     }
   }
 
-  // Igualar longitudes
-  if (chordsLine.length < lyricsLine.length) {
+  const hasLyrics = lyricsLine.trim().length > 0;
+  if (!hasLyrics) {
+    chordsLine = line.replace(/\[([^\]]*)\]/g, "$1");
+  } else if (chordsLine.length < lyricsLine.length) {
     chordsLine = chordsLine.padEnd(lyricsLine.length, " ");
   } else if (chordsLine.length > lyricsLine.length) {
     lyricsLine = lyricsLine.padEnd(chordsLine.length, " ");
@@ -42,8 +44,7 @@ export default function ChordLine({ line }: { line: string }) {
       }}
     >
       <span style={{ color: "#4FC3F7" }}>{chordsLine}</span>
-      {"\n"}
-      {lyricsLine}
+      {hasLyrics && `\n${lyricsLine}`}
     </pre>
   );
 }
