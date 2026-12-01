@@ -70,7 +70,7 @@ const SongPreview: React.FC<SongPreviewProps> = ({ songData, showChords }) => {
                 } else {
                   return (
                     <div key={idx} className="chord-font whitespace-pre">
-                      {lineInfo.line}
+                      {lineInfo.line.trim() ? lineInfo.line : <br />}
                     </div>
                   );
                 }
