@@ -1,3 +1,4 @@
+import Loading from "@/components/common/Loading";
 import AddEditSong, { SongObj } from "@/components/songs/AddEditSong";
 import DeleteSong from "@/components/songs/DeleteSong";
 import FilterSongs, { SongsFilterProps } from "@/components/songs/FilterSongs";
@@ -106,7 +107,7 @@ export default function SongsIndex() {
     setFilterEventDrawer(open);
   };
 
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <Loading />;
   if (error) return <p>Error : {error.message}</p>;
 
   return (

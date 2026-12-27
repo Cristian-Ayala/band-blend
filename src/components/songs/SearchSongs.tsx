@@ -1,3 +1,4 @@
+import Loading from "@/components/common/Loading";
 import { EventSongColection } from "@/components/events/AddEditEvents";
 import { SongObj } from "@/components/songs/AddEditSong";
 import { reorder } from "@/plugins/helpers";
@@ -215,7 +216,7 @@ export default function SearchSongs({
   }, []);
 
   if (error) return <p>Error : {error.message}</p>;
-  if (loadingDeleteEventSong) return <p>Loading...</p>;
+  if (loadingDeleteEventSong) return <Loading />;
   if (errorDeleteEventSong)
     return <p>Error : {errorDeleteEventSong.message}</p>;
 

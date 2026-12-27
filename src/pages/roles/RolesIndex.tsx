@@ -1,3 +1,4 @@
+import Loading from "@/components/common/Loading";
 import AddEditRole from "@/components/roles/AddEditRole";
 import RolesListItem from "@/components/roles/RolesListItem";
 import { GET_ROLES } from "@/store/graphql/queries/roles";
@@ -29,7 +30,7 @@ export default function MembersIndex() {
     fetchPolicy: "network-only",
   });
 
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <Loading />;
   if (error) return <p>Error : {error.message}</p>;
 
   return (

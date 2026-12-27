@@ -1,3 +1,4 @@
+import Loading from "@/components/common/Loading";
 import { EventSongColection } from "@/components/events/AddEditEvents";
 import {
   SongObjExtended,
@@ -58,7 +59,7 @@ const SongsInPlaylist = ({
   const { loading, error, data } = useQuery(GET_MEMBERS, {
     fetchPolicy: "network-only",
   });
-  if (loading) return "Loading...";
+  if (loading) return open ? <Loading /> : null;
   if (error) return `Error! ${error.message}`;
   return (
     <Dialog
