@@ -1,3 +1,4 @@
+import Loading from "@/components/common/Loading";
 import AddEditMember from "@/components/members/AddEditMember";
 import MemberListItem from "@/components/members/MemberListItem";
 import { GET_MEMBERS } from "@/store/graphql/queries/members";
@@ -32,7 +33,7 @@ export default function MembersIndex() {
     fetchPolicy: "network-only",
   });
 
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <Loading />;
   if (error) return <p>Error : {error.message}</p>;
 
   return (

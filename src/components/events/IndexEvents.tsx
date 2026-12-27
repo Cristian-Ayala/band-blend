@@ -1,3 +1,4 @@
+import Loading from "@/components/common/Loading";
 import { GET_EVENTS, GET_EVENT_SONGS } from "@/store/graphql/queries/events";
 import { useLazyQuery, useQuery } from "@apollo/client";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -100,7 +101,7 @@ export default function Events() {
     setPage(value);
   };
 
-  if (loading) return <p>Loading...</p>;
+  if (loading) return <Loading />;
   if (error) return <p>Error : {error.message}</p>;
 
   return (
